@@ -3,7 +3,11 @@ CLAUDE.md
 .claude/
 .github/
 .git/
-icon/
+tools/
+# icon/t.txt は配布する（icon フォルダが無いとスタンプ画像を保存できない）
+icon/*.png
+icon/Thumbs.db
 profile/
 .gitignore
-yaya_variable.cfg.ayc
+yaya_variable.cfg*
+ssp_plugin_log.txt

@@ -19,7 +19,7 @@
 //
 
 
-version{'StampCollection/1.4.1'}
+version{'StampCollection/1.5.0'}
 
 
 // プラグインロード ////////////////////////////////////////
@@ -38,13 +38,11 @@ OnSystemLoad.StampCollection
 
 OnSystemUnload.StampCollection
 {
-	ERASEVAR('path')
 	ERASEVAR('glist')
 	ERASEVAR('tmv0')
 	ERASEVAR('res_event')
 	ERASEVAR('reference')
 	ERASEVAR('rpage')
-	ERASEVAR('stampfn')
 	ERASEVAR('res_target')
 
 	ERASEVAR ('SHIORI3FW.ValueexList')
@@ -208,87 +206,98 @@ bcls {"\0\b[-1]\1\b[-1]\e"}
 
 OnStampAdd {
 
+	スタンプ追加
+
+	//追加した後の内容を通知する
 	stampinfo
 	res_target = '__SYSTEM_ALL_GHOST__'
+
+}
+
+スタンプ追加 : void {
 
 // reference[0] スタンプ画像パス
 // reference[1] スタンプタイトル
 // reference[2] スタンプコメント
 // sender ゴーストタイトル
 
-	//起動中ゴーストパスリストからパスを調べる
-	_l=0
-	foreach glist; _i {
-		if "%(sender)%(CHR(1))" _in_ _i {
-			path=REPLACE(_i,"%(sender)%(CHR(1))","")
-		}
-		_l++
-	}
-
-	if (reference[0])=="" {path="ghost\master\stamp.png"}
-	else {path="%(path)%(reference[0])"}
+	_path=ゴーストパス
+	if (reference[0])=="" {_path+="ghost\master\stamp.png"}
+	else {_path+=reference[0]}
 
 	//アイコンの存在確認
-	if (FATTRIB(path))!=-1 {
+	if (FATTRIB(_path))==-1 {
+		return
+	}
 
-		//画像情報確認
-		void FOPEN(path,'rb')
-		_fb = FREADBIN(path,24,CHR(1))
-		void FCLOSE(path)
-		
-		_形式 = ''
-		if (SUBSTR(_fb,1,3) == "PNG") && (SUBSTR(_fb,12,4) == "IHDR") {
-			_形式 = 'PNG'
-		}
-		
-		_情報 = IARRAY()
-		_情報[0] = CHRCODE(_fb,19)
-		_情報[1] = CHRCODE(_fb,23)
+	//画像情報確認
+	//32*32pxのPNGは、先頭24バイト（シグネチャとIHDRの幅・高さまで）が必ず同じ内容になる
+	if FOPEN(_path,'rb')!=1 {
+		return
+	}
+	_画像 = FREADENCODE(_path,24,'base64')
+	if _画像!='iVBORw0KGgoAAAANSUhEUgAAACAAAAAg' {
+		void FCLOSE(_path)
+		return
+	}
+	void FSEEK(_path,0,'SEEK_SET')
+	_画像 = FREADENCODE(_path,0,'base64')
+	void FCLOSE(_path)
 
-		if "%(_形式)_%(_情報[0])_%(_情報[1])"=='PNG_32_32' {
+	_ファイル名 = "%((ARRAYSIZE(stamplist))+1).png"
 
-			stampfn = "%((ARRAYSIZE(stamplist))+1).png"
-
-			//スタンプリストに同じデータが既にあるか調べる
-			_l=0
-			_r=""
-			foreach stamplist; _i {
-
-				_r=(STRSTR(_i,"%(sender)%(CHR(1))",0))
-				//ある場合データに更新があるか確認
-				if _r==0 {
-					_配列=SPLIT(_i,(CHR(1)))
-					_md51=(FDIGEST("icon\%(_配列[1])","MD5"))
-					_md52=(FDIGEST(path,"MD5"))
-
-					if _md51==_md52 && スタンプタイトル==(_配列[2]) && スタンプコメント==(_配列[3]) {
-						//更新がなければ何もしないまま終了
-						return
-					}
-					{
-						//更新があれば古いデータを一旦削除
-						_y=SPLIT((stamplist[(_l)]),"%(CHR(1))")
-						stampfn=_y[1]
-						stamplist[(_l)]=IARRAY
-					}
-					break
-				}
-
-				_l++
-			}
-			//アイコン新規追加
-			_f=FCOPY(path,"")
-			_f=FDEL("icon\%(stampfn)")
-			_f=FRENAME("%(SPLITPATH(path)[2])%(SPLITPATH(path)[3])","icon\%(stampfn)")
-			_t="%(sender)%(CHR(1))%(stampfn)%(CHR(1))%(スタンプタイトル)%(CHR(1))%(スタンプコメント)%(CHR(1))%(year).%(month).%(day).%(hour).%(minute).%(second)"
-			stamplist = (_t,stamplist)
-
+	//スタンプリストに同じゴーストのデータが既にあるか調べる
+	_既存 = -1
+	foreach stamplist; _l,_i {
+		if STRSTR(_i,"%(sender)%(CHR(1))",0)==0 {
+			_既存 = _l
+			break
 		}
 	}
 
+	//ある場合データに更新があるか確認
+	if _既存>=0 {
+		_配列=SPLIT(stamplist[_既存],(CHR(1)))
+		_ファイル名=_配列[1]
+		_md51=(FDIGEST("icon\%(_ファイル名)","MD5"))
+		_md52=(FDIGEST(_path,"MD5"))
+
+		if _md51==_md52 && スタンプタイトル==(_配列[2]) && スタンプコメント==(_配列[3]) {
+			//更新がなければ何もしないまま終了
+			return
+		}
+	}
+
+	//アイコン保存　iconフォルダが無いなどで保存できなければ、リストは変えない
+	if FOPEN("icon\%(_ファイル名)",'wb')!=1 {
+		return
+	}
+	void FWRITEDECODE("icon\%(_ファイル名)",_画像,'base64')
+	void FCLOSE("icon\%(_ファイル名)")
+
+	//古いデータを削除して、先頭に追加
+	if _既存>=0 {
+		stamplist[_既存]=IARRAY
+	}
+	_t="%(sender)%(CHR(1))%(_ファイル名)%(CHR(1))%(スタンプタイトル)%(CHR(1))%(スタンプコメント)%(CHR(1))%(year).%(month).%(day).%(hour).%(minute).%(second)"
+	stamplist = (_t,stamplist)
 
 }
 
+
+ゴーストパス {
+// 起動中ゴーストパスリストから、senderのゴーストのパスを調べる（無ければ空文字列）
+
+	_名前 = "%(sender)%(CHR(1))"
+	_結果 = ""
+	foreach glist; _i {
+		if STRSTR(_i,_名前,0)==0 {
+			_結果 = SUBSTR(_i,STRLEN(_名前),STRLEN(_i)-STRLEN(_名前))
+		}
+	}
+	_結果
+
+}
 
 
 スタンプタイトル {
@@ -335,8 +344,8 @@ stampinfo {
 	if _スタンプ数!="" {res_reference[0] = _スタンプ数}
 
 	foreach stamplist; _i {
-		//あるなら1
-		if "%(sender)%(CHR(1))" _in_ _i {
+		//あるなら1（ゴーストに関わらない呼び出しではsenderは空）
+		if sender!="" && STRSTR(_i,"%(sender)%(CHR(1))",0)==0 {
 			res_reference[1] = 1
 		}
 
@@ -346,7 +355,6 @@ stampinfo {
 		else {
 			res_reference[3]="%(res_reference[3])%(CHR(2))%(_i)"
 		}
-		_l++
 	}
 
 
@@ -362,7 +370,10 @@ OnStampInfoCall{stampinfo}
 OnGhostBoot {
 
 	//起動中ゴーストパスリストに追加
-	glist = (glist,"%(sender)%(CHR(1))%(reference[4])")
+	_ゴースト = "%(sender)%(CHR(1))%(reference[4])"
+	if ASEARCH(_ゴースト,glist)<0 {
+		glist = (glist,_ゴースト)
+	}
 
 	stampinfo
 }
@@ -370,14 +381,10 @@ OnGhostBoot {
 
 OnGhostExit {
 
-	_l=0
-
 	//起動中ゴーストパスリストから削除
-	foreach glist; _i {
-		if "%(sender)%(CHR(1))"_in_ _i {
-			EVAL("glist[%(_l)]=IARRAY")
-		}
-		_l++
+	_l = ASEARCH("%(sender)%(CHR(1))%(reference[4])",glist)
+	if _l>=0 {
+		glist[_l]=IARRAY
 	}
 
 }
@@ -400,7 +407,7 @@ OnInstallCompleteEx{stampinfo}
 
 ScrS削除 {
 	_t=_argv[0]
-	_t=RE_REPLACE(_t, '\\(\\|q\[.*?\]\[.*?\]|[!&8fijmpqsn]\[.*?\]|[-*+01456bcehntuvxz]|_[ablmsuvw]\[.*?\]|__(t|w\[.*?\])|_[!?+nqsV]|[wi][0-9])' , '' )
+	_t=RE_REPLACE(_t, '\\(\\|q\[.*?\]\[.*?\]|[!&8bcfijmpqsnx]\[.*?\]|[-*+01456bcehntuvxzC]|_[ablmsuvw]\[.*?\]|__(t|[qw]\[.*?\]|q)|_[!?+nqsV]|[swi][0-9])' , '' )
 	_t
 }
 
@@ -428,6 +435,15 @@ pluginpath {GETSETTING(2)}
 
 // ほか ////////////////////////////////////////
 
-OnChoiceSelect { (EVAL(reference[1])) }
-OnChoiceSelectEx { (EVAL(reference[1])) }
+// このプラグインが出した選択肢だけを処理する
+// ゴーストがOnStampInfoなどへの返事で出した選択肢もここに来る。何か返すとゴースト側に選択が届かなくなるので、
+// 知らないIDには何も返さない
 
+OnChoiceSelectEx {
+	case reference[1] {
+		when 'stampmenu' {stampmenu}
+		when 'stampmenujump' {stampmenujump}
+		when 'スタンプ詳細' {スタンプ詳細}
+		when 'bcls' {bcls}
+	}
+}

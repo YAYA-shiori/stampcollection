@@ -1,0 +1,465 @@
+{
+ "png": {
+  "g1/ghost/master/stamp.png": [
+   32,
+   32,
+   "#ff0000"
+  ],
+  "g1/ghost/master/stamp2.png": [
+   32,
+   32,
+   "#00ff00"
+  ],
+  "g1/ghost/master/wide.png": [
+   288,
+   32,
+   "#0000ff"
+  ],
+  "g1/ghost/master/tall.png": [
+   32,
+   64,
+   "#0000ff"
+  ],
+  "g2/ghost/master/stamp.png": [
+   32,
+   32,
+   "#ffff00"
+  ]
+ },
+ "files": {
+  "g1/ghost/master/text.png": "PNG ではないファイル"
+ },
+ "steps": [
+  {
+   "name": "version は Value ヘッダで返し、Event や Script を付けない",
+   "id": "version",
+   "expect": [
+    "200 OK",
+    "(?m)^Value: StampCollection/"
+   ],
+   "reject": [
+    "Script:",
+    "Event:"
+   ]
+  },
+  {
+   "name": "ハンドラの無い NOTIFY は 204",
+   "method": "NOTIFY",
+   "id": "ghostpathlist",
+   "ref": [
+    "C:\\ghost\\"
+   ],
+   "expect": [
+    "204"
+   ]
+  },
+  {
+   "name": "不正なリクエスト行は 400",
+   "method": "POST",
+   "id": "OnMenuExec",
+   "expect": [
+    "400"
+   ]
+  },
+  {
+   "name": "SecurityLevel: external は 204",
+   "id": "OnMenuExec",
+   "headers": [
+    "SecurityLevel: external"
+   ],
+   "expect": [
+    "204"
+   ]
+  },
+  {
+   "name": "スタンプが無いときのメニュー",
+   "id": "OnMenuExec",
+   "ref": [
+    "1"
+   ],
+   "expect": [
+    "まだスタンプはありません",
+    "\\\\q\\[× Close,bcls\\]"
+   ]
+  },
+  {
+   "name": "ゴースト起動で OnStampInfo を送る（スタンプ 0 個）",
+   "id": "OnGhostBoot",
+   "sender": "テスト",
+   "ref": [
+    "123",
+    "テスト",
+    "master",
+    "id",
+    "{work}\\g1\\"
+   ],
+   "expect": [
+    "Event: OnStampInfo",
+    "Reference0: 0",
+    "Reference1: 0",
+    "Reference4: 1"
+   ],
+   "reject": [
+    "Target:"
+   ]
+  },
+  {
+   "name": "名前の末尾が同じ別のゴーストも起動",
+   "id": "OnGhostBoot",
+   "sender": "黒テスト",
+   "ref": [
+    "456\u0001789",
+    "黒テスト",
+    "master",
+    "id",
+    "{work}\\g2\\"
+   ],
+   "expect": [
+    "Event: OnStampInfo"
+   ]
+  },
+  {
+   "name": "HWND を記録する（1 人だけのゴーストも）",
+   "eval": "TOSTR(PLUGINFW.HWnd)",
+   "expect": [
+    "!! 123,456$"
+   ]
+  },
+  {
+   "name": "スタンプ追加。画像は自分のフォルダから取り、追加後の内容を通知する",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\stamp.png",
+    "題,名\\s[0]\\s0",
+    "本文<br>二行\\w8目\\b[2]\\n終"
+   ],
+   "expect": [
+    "Target: __SYSTEM_ALL_GHOST__",
+    "Reference0: 1\\n",
+    "Reference1: 1\\n",
+    "(?m)^Reference3: テスト<1>1\\.png<1>題,名<1>本文\\\\n二行目終<1>\\d"
+   ]
+  },
+  {
+   "name": "保存した画像が元の画像と同じ",
+   "eval": "FDIGEST('icon\\1.png','MD5')==FDIGEST('g1\\ghost\\master\\stamp.png','MD5')",
+   "expect": [
+    "!! 1$"
+   ]
+  },
+  {
+   "name": "同じ内容なら増えない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\stamp.png",
+    "題,名\\s[0]\\s0",
+    "本文<br>二行\\w8目\\b[2]\\n終"
+   ],
+   "expect": [
+    "Reference0: 1\\n"
+   ]
+  },
+  {
+   "name": "スタンプパスを省略すると ghost\\master\\stamp.png",
+   "id": "OnStampAdd",
+   "sender": "黒テスト",
+   "ref": [
+    "",
+    "007",
+    "1.50"
+   ],
+   "expect": [
+    "Reference0: 2\\n",
+    "(?m)^Reference3: 黒テスト<1>2\\.png<1>007<1>1\\.50<1>"
+   ]
+  },
+  {
+   "name": "画像と題の更新。先頭に移り、番号は変わらない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\stamp2.png",
+    "題2",
+    ""
+   ],
+   "expect": [
+    "Reference0: 2\\n",
+    "(?m)^Reference3: テスト<1>1\\.png<1>題2<1><1>[^<]*<2>黒テスト<1>2\\.png"
+   ]
+  },
+  {
+   "name": "更新した画像が保存されている",
+   "eval": "FDIGEST('icon\\1.png','MD5')==FDIGEST('g1\\ghost\\master\\stamp2.png','MD5')",
+   "expect": [
+    "!! 1$"
+   ]
+  },
+  {
+   "name": "幅 288 の画像は受け付けない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\wide.png",
+    "幅288",
+    ""
+   ],
+   "expect": [
+    "題2"
+   ],
+   "reject": [
+    "幅288"
+   ]
+  },
+  {
+   "name": "高さ 64 の画像は受け付けない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\tall.png",
+    "高さ64",
+    ""
+   ],
+   "expect": [
+    "題2"
+   ],
+   "reject": [
+    "高さ64"
+   ]
+  },
+  {
+   "name": "PNG でないファイルは受け付けない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\text.png",
+    "文字",
+    ""
+   ],
+   "expect": [
+    "題2"
+   ],
+   "reject": [
+    "文字"
+   ]
+  },
+  {
+   "name": "無いファイルは受け付けない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "ghost\\master\\none.png",
+    "無い",
+    ""
+   ],
+   "expect": [
+    "題2"
+   ],
+   "reject": [
+    "無い"
+   ]
+  },
+  {
+   "name": "起動していないゴーストは、前のゴーストのパスを使わない",
+   "id": "OnStampAdd",
+   "sender": "居ない子",
+   "ref": [
+    "",
+    "居ない",
+    ""
+   ],
+   "expect": [
+    "Reference0: 2\\n",
+    "Reference1: 0\\n"
+   ],
+   "reject": [
+    "居ない子"
+   ]
+  },
+  {
+   "name": "名前の一部が同じだけなら「押してある」にしない",
+   "id": "OnStampInfoCall",
+   "sender": "スト",
+   "expect": [
+    "Reference0: 2\\n",
+    "Reference1: 0\\n"
+   ]
+  },
+  {
+   "name": "Sender が無ければ「押してある」にしない",
+   "id": "OnInstallComplete",
+   "ref": [
+    "ghost",
+    "x",
+    "y"
+   ],
+   "expect": [
+    "Reference1: 0\\n"
+   ]
+  },
+  {
+   "name": "NOTIFY は 200",
+   "method": "NOTIFY",
+   "id": "OnStampInfoCall",
+   "sender": "テスト",
+   "expect": [
+    "200 OK"
+   ]
+  },
+  {
+   "name": "直前の NOTIFY のイベントがメニューの応答に混ざらない",
+   "id": "OnMenuExec",
+   "sender": "テスト",
+   "ref": [
+    "123",
+    "テスト"
+   ],
+   "expect": [
+    "Script: ",
+    "全 2 コ",
+    "Marker: StampCollection/"
+   ],
+   "reject": [
+    "Event:"
+   ]
+  },
+  {
+   "name": "ゴースト名を指定したメニューは、そのスタンプの詳細",
+   "id": "OnMenuExec",
+   "sender": "テスト",
+   "ref": [
+    "黒テスト"
+   ],
+   "expect": [
+    "\\[bold,1\\]007\\\\f",
+    "『1\\.50』",
+    "By 黒テスト",
+    "icon\\\\2\\.png"
+   ]
+  },
+  {
+   "name": "選択肢: 一覧",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "Top",
+    "stampmenu",
+    "1"
+   ],
+   "expect": [
+    "全 2 コ"
+   ]
+  },
+  {
+   "name": "選択肢: ページ移動",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "1",
+    "stampmenujump",
+    "1"
+   ],
+   "expect": [
+    "全 2 コ"
+   ]
+  },
+  {
+   "name": "選択肢: 詳細",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "x",
+    "スタンプ詳細",
+    "0",
+    "1"
+   ],
+   "expect": [
+    "By テスト",
+    "スタンプ詳細,1,1"
+   ]
+  },
+  {
+   "name": "選択肢: 閉じる",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "× Close",
+    "bcls"
+   ],
+   "expect": [
+    "Script: \\\\0\\\\b\\[-1\\]"
+   ]
+  },
+  {
+   "name": "ゴーストの選択肢には答えない（数値の ID）",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "はい",
+    "1"
+   ],
+   "expect": [
+    "204"
+   ]
+  },
+  {
+   "name": "ゴーストの選択肢には答えない（関数名と同じ ID）",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "はい",
+    "version"
+   ],
+   "expect": [
+    "204"
+   ]
+  },
+  {
+   "name": "ゴーストの選択肢には答えない（式に見える ID）",
+   "id": "OnChoiceSelectEx",
+   "sender": "テスト",
+   "ref": [
+    "はい",
+    "GETSETTING(2)"
+   ],
+   "expect": [
+    "204"
+   ]
+  },
+  {
+   "name": "ゴーストの選択肢には答えない（OnChoiceSelect）",
+   "id": "OnChoiceSelect",
+   "sender": "テスト",
+   "ref": [
+    "1"
+   ],
+   "expect": [
+    "204"
+   ]
+  },
+  {
+   "name": "ゴースト終了",
+   "method": "NOTIFY",
+   "id": "OnGhostExit",
+   "sender": "テスト",
+   "ref": [
+    "123",
+    "テスト",
+    "master",
+    "id",
+    "{work}\\g1\\"
+   ],
+   "expect": [
+    "200 OK"
+   ]
+  },
+  {
+   "name": "終了したゴーストだけがリストから消える",
+   "eval": "\"%(TOSTR(PLUGINFW.HWnd))/%(ARRAYSIZE(glist))/%(glist[0])\"",
+   "expect": [
+    "!! 456/1/黒テスト<1>"
+   ]
+  }
+ ]
+}

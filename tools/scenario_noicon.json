@@ -1,0 +1,43 @@
+{
+ "png": {
+  "g1/ghost/master/stamp.png": [
+   32,
+   32,
+   "#ff0000"
+  ]
+ },
+ "files": {
+  "icon": null
+ },
+ "steps": [
+  {
+   "name": "ゴースト起動",
+   "id": "OnGhostBoot",
+   "sender": "テスト",
+   "ref": [
+    "123",
+    "テスト",
+    "master",
+    "id",
+    "{work}\\g1\\"
+   ],
+   "expect": [
+    "Reference0: 0"
+   ]
+  },
+  {
+   "name": "icon フォルダが無ければ、画像の無いスタンプをリストに残さない",
+   "id": "OnStampAdd",
+   "sender": "テスト",
+   "ref": [
+    "",
+    "題",
+    ""
+   ],
+   "expect": [
+    "Reference0: 0\\n"
+   ],
+   "allowLog": true
+  }
+ ]
+}
